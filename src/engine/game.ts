@@ -2,6 +2,7 @@ import boardData from '../data/board.json';
 import cardsData from '../data/cards.json';
 import { randInt, shuffle } from './rng';
 import type {
+  Auction,
   Action, Card, CardEffect, Config, DeckName, GameEvent, GameState, OwnableSq,
   Player, ReduceResult, Square, StreetSq, TradeSide,
 } from './types';
@@ -38,7 +39,7 @@ export function createGame(names: string[], opts: NewGameOptions = {}): GameStat
     config,
     players: names.map((name, id): Player => ({
       id, name, isBot: !!opts.botFlags?.[id], cash: config.startCash, pos: 1,
-      inJail: false, jailTurns: 0, jailCards: [], bankrupt: false,
+      inJail: false, jailTurns: 0, holdNeed: 0, holdTask: null, jailCards: [], bankrupt: false,
     })),
     current: 0, phase: 'await_roll', dice: null, doublesCount: 0, extraRoll: false,
     pendingBuy: null, pendingMove: null, props: {},
@@ -143,7 +144,9 @@ function apply(s: GameState, a: Action, ev: Ev): void {
     case 'BID': return bid(s, p, a.amount, ev);
     case 'PASS': return passAuction(s, p, ev);
     case 'END_TURN':
-      mustBeCurrent(s, p); if (s.phase !== 'post_roll') fail('Хід ще не завершено');
+      mustBeCurrent(s, p);
+      if (s.phase === 'await_roll' && p.inJail) return skipTurn(s, p, ev);
+      if (s.phase !== 'post_roll') fail('Хід ще не завершено');
       return nextPlayer(s, ev);
     case 'BUILD': return build(s, p, a.pos, ev);
     case 'SELL_BUILDING': return sellBuilding(s, p, a.pos, ev);
@@ -173,28 +176,12 @@ function rollDice(s: GameState): [number, number] {
 function roll(s: GameState, p: Player, ev: Ev): void {
   mustBeCurrent(s, p);
   if (s.phase !== 'await_roll') fail('Зараз не можна кидати кубики');
+  if (p.inJail) fail('Ви на городі: пропустіть хід або заплатіть штраф');
   const d = rollDice(s);
   s.dice = d;
   const sum = d[0] + d[1];
   const dbl = d[0] === d[1];
   ev({ type: 'roll', player: p.id, dice: d });
-
-  if (p.inJail) {
-    if (dbl) {
-      p.inJail = false; p.jailTurns = 0; s.extraRoll = false;
-      ev({ type: 'jail_out', player: p.id, how: 'double' });
-      moveAndLand(s, p, sum, ev);
-      return proceed(s, ev);
-    }
-    p.jailTurns++;
-    if (p.jailTurns >= s.config.maxJailTurns) {
-      p.inJail = false; p.jailTurns = 0;
-      ev({ type: 'jail_out', player: p.id, how: 'forced_fine' });
-      s.pendingMove = sum;
-      charge(s, p.id, 'bank', s.config.jailFine, ev);
-    }
-    return proceed(s, ev);
-  }
 
   if (dbl) {
     s.doublesCount++;
@@ -255,16 +242,51 @@ function landOn(s: GameState, p: Player, ev: Ev, opts: { rentFactor?: number; ut
       return;
     case 'chance': return drawCard(s, p, 'chance', ev);
     case 'chest': return drawCard(s, p, 'chest', ev);
-    case 'gotojail': return sendToJail(s, p, ev);
+    case 'gotojail': return sendToTask(s, p, ev);
     default: return;
   }
 }
 
-function sendToJail(s: GameState, p: Player, ev: Ev): void {
+/** Мамин город: пропустити 2 ходи або заплатити 100 (після одного пропуску — 50). */
+function sendToJail(s: GameState, p: Player, ev: Ev, announce = true): void {
   const jail = s.config.board.find((q) => q.type === 'jail')!;
-  p.pos = jail.pos; p.inJail = true; p.jailTurns = 0;
+  p.pos = jail.pos; p.inJail = true; p.jailTurns = 0; p.holdNeed = 2; p.holdTask = null;
   s.extraRoll = false; s.pendingBuy = null;
-  ev({ type: 'jail_in', player: p.id });
+  if (announce) ev({ type: 'jail_in', player: p.id, task: null, need: 2 });
+}
+
+/** «До бабусі на город»: завдання змінюється кожні 20 ходів. */
+export const TASKS: { name: string; turns: number }[] = [
+  { name: 'Кропить жуків', turns: 1 },
+  { name: 'Чистити гній', turns: 1 },
+  { name: 'Сінокос', turns: 1 },
+  { name: 'Рубать дрова', turns: 1 },
+  { name: 'Полоть буряки', turns: 1 },
+  { name: 'Копать картоплю', turns: 2 },
+];
+export const TASK_PERIOD = 20;
+export const taskFor = (turn: number) => TASKS[Math.floor(Math.max(0, turn - 1) / TASK_PERIOD) % TASKS.length];
+/** Скільки ходів лишилось до зміни завдання. */
+export const taskChangesIn = (turn: number) => TASK_PERIOD - ((Math.max(0, turn - 1)) % TASK_PERIOD);
+/** Штраф за вихід з города зараз: 50 за кожен ще не пропущений хід. */
+export const holdFine = (s: GameState, p: Player) => s.config.jailFine * Math.max(1, p.holdNeed - p.jailTurns);
+
+function sendToTask(s: GameState, p: Player, ev: Ev): void {
+  const field = s.config.board.find((q) => q.type === 'gotojail')!;
+  const task = taskFor(s.turn);
+  p.pos = field.pos; p.inJail = true; p.jailTurns = 0; p.holdNeed = task.turns; p.holdTask = task.name;
+  s.extraRoll = false; s.pendingBuy = null;
+  ev({ type: 'jail_in', player: p.id, task: task.name, need: task.turns });
+}
+
+function release(p: Player) { p.inJail = false; p.jailTurns = 0; p.holdNeed = 0; p.holdTask = null; }
+
+function skipTurn(s: GameState, p: Player, ev: Ev): void {
+  p.jailTurns++;
+  const left = p.holdNeed - p.jailTurns;
+  ev({ type: 'skip_turn', player: p.id, left: Math.max(0, left) });
+  if (left <= 0) { release(p); ev({ type: 'jail_out', player: p.id, how: 'served' }); }
+  nextPlayer(s, ev);
 }
 
 /** Що робити далі після будь-якого кроку: довести рух, борг, купівлю або завершити дію. */
@@ -358,7 +380,7 @@ function declareBankrupt(s: GameState, p: Player, ev: Ev): void {
   } else {
     for (const jc of p.jailCards) s.decks[jc.deck].push(jc.idx);
   }
-  p.cash = 0; p.jailCards = []; p.bankrupt = true; p.inJail = false;
+  p.cash = 0; p.jailCards = []; p.bankrupt = true; p.inJail = false; p.holdNeed = 0; p.holdTask = null;
   s.debts = s.debts.filter((x) => x.debtor !== p.id && x.creditor !== p.id);
   ev({ type: 'bankrupt', player: p.id, creditor: to });
   if (p.id === s.current) { s.pendingBuy = null; s.pendingMove = null; s.extraRoll = false; }
@@ -387,7 +409,8 @@ function decline(s: GameState, p: Player, ev: Ev): void {
   const order = alive(s).map((x) => x.id);
   const start = order.indexOf(p.id);
   const rotated = [...order.slice(start), ...order.slice(0, start)];
-  s.auction = { pos: s.pendingBuy, order: rotated, active: rotated.slice(), turn: rotated[0], highBid: 0, highBidder: null };
+  const lot = sq(s, s.pendingBuy) as OwnableSq;
+  s.auction = { pos: s.pendingBuy, order: rotated, active: rotated.slice(), turn: rotated[0], highBid: 0, highBidder: null, start: lot.price, seller: p.id };
   s.pendingBuy = null; s.phase = 'auction';
   ev({ type: 'auction_start', pos: s.auction.pos });
 }
@@ -401,7 +424,8 @@ function auctionOf(s: GameState, p: Player) {
 
 function bid(s: GameState, p: Player, amount: number, ev: Ev): void {
   const a = auctionOf(s, p);
-  if (!Number.isInteger(amount) || amount <= a.highBid) fail('Ставка має бути вищою за поточну');
+  if (!Number.isInteger(amount)) fail('Ставка має бути цілим числом');
+  if (a.highBidder === null ? amount < a.start : amount <= a.highBid) fail(a.highBidder === null ? `Аукціон починається з ${a.start}` : 'Ставка має бути вищою за поточну');
   if (amount > p.cash) fail('Недостатньо грошей');
   a.highBid = amount; a.highBidder = p.id;
   ev({ type: 'bid', player: p.id, amount });
@@ -424,6 +448,13 @@ function advanceAuction(s: GameState, from: number, ev: Ev): void {
       w.cash -= a.highBid;
       s.props[a.pos] = { owner: w.id, houses: 0, mortgaged: false };
       ev({ type: 'auction_won', player: w.id, pos: a.pos, price: a.highBid });
+      // 25% надбавки понад номінал банк виплачує тому, хто виставив лот
+      const bonus = Math.floor(Math.max(0, a.highBid - a.start) * 0.25);
+      const seller = s.players[a.seller];
+      if (bonus > 0 && seller && !seller.bankrupt) {
+        seller.cash += bonus;
+        ev({ type: 'auction_bonus', player: seller.id, amount: bonus });
+      }
     } else {
       ev({ type: 'auction_unsold', pos: a.pos });
     }
@@ -510,19 +541,20 @@ function unmortgage(s: GameState, p: Player, pos: number, ev: Ev): void {
 
 function jailPay(s: GameState, p: Player, ev: Ev): void {
   mustBeCurrent(s, p);
-  if (s.phase !== 'await_roll' || !p.inJail) fail('Ви не у в’язниці');
-  if (p.cash < s.config.jailFine) fail('Недостатньо грошей');
-  p.cash -= s.config.jailFine; p.inJail = false; p.jailTurns = 0;
-  ev({ type: 'jail_out', player: p.id, how: 'fine' });
+  if (s.phase !== 'await_roll' || !p.inJail) fail('Ви не на городі');
+  const fine = holdFine(s, p);
+  if (p.cash < fine) fail('Недостатньо грошей');
+  p.cash -= fine; release(p);
+  ev({ type: 'jail_out', player: p.id, how: 'fine', amount: fine });
 }
 
 function jailCard(s: GameState, p: Player, ev: Ev): void {
   mustBeCurrent(s, p);
-  if (s.phase !== 'await_roll' || !p.inJail) fail('Ви не у в’язниці');
+  if (s.phase !== 'await_roll' || !p.inJail) fail('Ви не на городі');
   const c = p.jailCards.shift();
   if (!c) fail('Немає картки звільнення');
   s.decks[c!.deck].push(c!.idx);
-  p.inJail = false; p.jailTurns = 0;
+  release(p);
   ev({ type: 'jail_out', player: p.id, how: 'card' });
 }
 
@@ -550,7 +582,11 @@ function drawCard(s: GameState, p: Player, deck: DeckName, ev: Ev): void {
   }
   if (e.payEach) for (const o of alive(s)) if (o.id !== p.id) charge(s, p.id, o.id, e.payEach, ev);
   if (e.receiveEach) for (const o of alive(s)) if (o.id !== p.id) charge(s, o.id, p.id, e.receiveEach, ev);
-  if (e.goToJail) return sendToJail(s, p, ev);
+  if (e.goToJail) {
+    const field = s.config.board.find((q) => q.type === 'gotojail')!;
+    if (p.pos !== field.pos) ev({ type: 'move', player: p.id, from: p.pos, to: field.pos });
+    return sendToTask(s, p, ev);
+  }
   if (e.moveBy) {
     const from = p.pos;
     p.pos = ((p.pos - 1 + e.moveBy + 40) % 40) + 1;
@@ -630,6 +666,9 @@ function tradeEnd(s: GameState, p: Player, kind: 'TRADE_REJECT' | 'TRADE_CANCEL'
 // ───────────────────────── Для ботів / інтерфейсу ─────────────────────────
 
 /** Хто зараз повинен діяти. */
+/** Мінімально допустима ставка зараз. */
+export const minBid = (a: Auction) => (a.highBidder === null ? a.start : a.highBid + 1);
+
 export function actingPlayer(s: GameState): number | null {
   if (s.phase === 'game_over') return null;
   if (s.trade) return s.trade.to;

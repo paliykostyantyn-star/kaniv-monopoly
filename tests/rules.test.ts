@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actingPlayer, computeRent, netWorth } from '../src/engine';
+import { actingPlayer, computeRent, holdFine, netWorth, taskFor } from '../src/engine';
 import { POS, edit, err, give, game, ok, topCard, withDice } from './helpers';
 
 describe('створення гри', () => {
@@ -127,37 +127,74 @@ describe('дублі та в’язниця', () => {
     expect(s.players[0].pos).toBe(POS.jail);
     expect(s.phase).toBe('post_roll');
   });
-  it('поле «До бабусі на город» відправляє у в’язницю без 200', () => {
+  it('поле «До бабусі на город» дає завдання на місці, без 200 і без переходу на Мамин город', () => {
     let s = edit(withDice(game(), 3, 4), (d) => { d.players[0].pos = 24; }); // 24+7 = 31
     s = ok(s, { type: 'ROLL', player: 0 });
     expect(s.players[0].inJail).toBe(true);
+    expect(s.players[0].pos).toBe(POS.gotojail);
+    expect(s.players[0].holdTask).toBe('Кропить жуків');
+    expect(s.players[0].holdNeed).toBe(1);
     expect(s.players[0].cash).toBe(1500);
   });
-  const jailed = () => edit(game(), (d) => { d.players[0].inJail = true; d.players[0].pos = POS.jail; });
-  it('вихід за штраф, дублем, карткою', () => {
+  it('завдання бабусі змінюється кожні 20 ходів за списком', () => {
+    const names = [1, 20, 21, 40, 41, 60, 61, 80, 81, 100, 101, 120, 121].map((t) => taskFor(t).name);
+    expect(names).toEqual([
+      'Кропить жуків', 'Кропить жуків', 'Чистити гній', 'Чистити гній', 'Сінокос', 'Сінокос', 'Рубать дрова', 'Рубать дрова',
+      'Полоть буряки', 'Полоть буряки', 'Копать картоплю', 'Копать картоплю', 'Кропить жуків']);
+    expect(taskFor(101).turns).toBe(2);
+    expect(taskFor(1).turns).toBe(1);
+  });
+  it('картопля: пропуск 2 ходів або штраф 100, після першого пропуску штраф 50', () => {
+    let s = edit(withDice(game(), 3, 4), (d) => { d.players[0].pos = 24; d.turn = 101; });
+    s = ok(s, { type: 'ROLL', player: 0 });
+    expect(s.players[0].holdTask).toBe('Копать картоплю');
+    expect(s.players[0].holdNeed).toBe(2);
+    expect(holdFine(s, s.players[0])).toBe(100);
+  });
+  it('на городі не можна кидати кубики', () => {
+    expect(err(jailed(), { type: 'ROLL', player: 0 })).toMatch(/городі/);
+  });
+  const jailed = () => edit(game(), (d) => { d.players[0].inJail = true; d.players[0].pos = POS.jail; d.players[0].holdNeed = 2; });
+  it('Мамин город: штраф 100, а після одного пропуску — 50', () => {
+    expect(holdFine(jailed(), jailed().players[0])).toBe(100);
     let s = ok(jailed(), { type: 'JAIL_PAY', player: 0 });
+    expect(s.players[0].cash).toBe(1400);
+    expect(s.players[0].inJail).toBe(false);
+    s = ok(edit(jailed(), (d) => { d.players[0].holdNeed = 2; }), { type: 'END_TURN', player: 0 });
+    expect(s.current).toBe(1);
+    expect(s.players[0].inJail).toBe(true);
+    expect(s.players[0].jailTurns).toBe(1);
+    expect(holdFine(s, s.players[0])).toBe(50);
+    s = edit(s, (d) => { d.current = 0; d.phase = 'await_roll'; });
+    s = ok(s, { type: 'JAIL_PAY', player: 0 });
     expect(s.players[0].cash).toBe(1450);
     expect(s.players[0].inJail).toBe(false);
-    s = ok(withDice(jailed(), 3, 3), { type: 'ROLL', player: 0 });
+  });
+  it('Мамин город: два пропуски підряд — вихід без штрафу', () => {
+    let s = edit(jailed(), (d) => { d.players[0].holdNeed = 2; });
+    s = ok(s, { type: 'END_TURN', player: 0 });
+    s = edit(s, (d) => { d.current = 0; d.phase = 'await_roll'; });
+    s = ok(s, { type: 'END_TURN', player: 0 });
     expect(s.players[0].inJail).toBe(false);
-    expect(s.players[0].pos).toBe(POS.jail + 6);
-    expect(s.current).toBe(0);
-    expect(s.phase).not.toBe('await_roll'); // дубль із в’язниці не дає додаткового кидка
+    expect(s.players[0].cash).toBe(1500);
+    // на наступний свій хід — нормальний кидок
+    s = edit(s, (d) => { d.current = 0; d.phase = 'await_roll'; });
+    s = ok(withDice(s, 1, 2), { type: 'ROLL', player: 0 });
+    expect(s.players[0].pos).toBe(POS.jail + 3);
+  });
+  it('завдання на 1 хід: один пропуск і вільний; штраф 50', () => {
+    let s = edit(jailed(), (d) => { d.players[0].holdNeed = 1; d.players[0].holdTask = 'Сінокос'; });
+    expect(holdFine(s, s.players[0])).toBe(50);
+    s = ok(s, { type: 'END_TURN', player: 0 });
+    expect(s.players[0].inJail).toBe(false);
+    expect(s.players[0].holdTask).toBeNull();
+  });
+  it('вихід карткою без штрафу', () => {
     const card = edit(jailed(), (d) => { d.players[0].jailCards = [{ deck: 'chest', idx: 0 }]; d.decks.chest = d.decks.chest.filter((i) => i !== 0); });
     const after = ok(card, { type: 'JAIL_CARD', player: 0 });
     expect(after.players[0].inJail).toBe(false);
+    expect(after.players[0].cash).toBe(1500);
     expect(after.decks.chest).toContain(0);
-  });
-  it('невдача: лишається, на третій раз платить і йде', () => {
-    let s = withDice(jailed(), 1, 2);
-    s = ok(s, { type: 'ROLL', player: 0 });
-    expect(s.players[0].inJail).toBe(true);
-    expect(s.phase).toBe('post_roll');
-    s = edit(s, (d) => { d.players[0].jailTurns = 2; d.phase = 'await_roll'; });
-    s = ok(withDice(s, 1, 2), { type: 'ROLL', player: 0 });
-    expect(s.players[0].inJail).toBe(false);
-    expect(s.players[0].cash).toBe(1450);
-    expect(s.players[0].pos).toBe(POS.jail + 3);
   });
   it('гравець у в’язниці все одно отримує оренду', () => {
     let s = give(jailed(), 0, POS.vitriachok);
@@ -314,17 +351,36 @@ describe('борги та банкрутство', () => {
 
 describe('аукціон', () => {
   const start = () => ok(withDice(game(3), 1, 2), { type: 'ROLL', player: 0 });
-  it('відмова від купівлі запускає аукціон, виграє найвища ставка', () => {
+  it('аукціон починається з номінальної ціни; найвища ставка виграє', () => {
     let s = ok(start(), { type: 'DECLINE', player: 0 });
     expect(s.phase).toBe('auction');
-    s = ok(s, { type: 'BID', player: 0, amount: 10 });
-    s = ok(s, { type: 'BID', player: 1, amount: 30 });
-    expect(err(s, { type: 'BID', player: 2, amount: 20 })).toMatch(/вищою/);
+    expect(s.auction!.start).toBe(60);
+    expect(err(s, { type: 'BID', player: 0, amount: 59 })).toMatch(/починається з 60/);
+    s = ok(s, { type: 'BID', player: 0, amount: 60 });
+    s = ok(s, { type: 'BID', player: 1, amount: 100 });
+    expect(err(s, { type: 'BID', player: 2, amount: 90 })).toMatch(/вищою/);
     s = ok(s, { type: 'PASS', player: 2 });
     s = ok(s, { type: 'PASS', player: 0 });
     expect(s.phase).toBe('post_roll');
     expect(s.props[POS.vitriachok].owner).toBe(1);
-    expect(s.players[1].cash).toBe(1470);
+    expect(s.players[1].cash).toBe(1400);
+  });
+  it('25% надбавки понад номінал дістається тому, хто виставив лот', () => {
+    let s = ok(start(), { type: 'DECLINE', player: 0 });
+    s = ok(s, { type: 'BID', player: 0, amount: 60 });
+    s = ok(s, { type: 'BID', player: 1, amount: 160 });  // надбавка 100 → 25
+    s = ok(s, { type: 'PASS', player: 2 });
+    s = ok(s, { type: 'PASS', player: 0 });
+    expect(s.players[1].cash).toBe(1340);
+    expect(s.players[0].cash).toBe(1525);
+  });
+  it('без надбавки (ціна = номінал) продавець нічого не отримує', () => {
+    let s = ok(start(), { type: 'DECLINE', player: 0 });
+    s = ok(s, { type: 'BID', player: 0, amount: 60 });
+    s = ok(s, { type: 'PASS', player: 1 });
+    s = ok(s, { type: 'PASS', player: 2 });
+    expect(s.props[POS.vitriachok].owner).toBe(0);
+    expect(s.players[0].cash).toBe(1440);
   });
   it('якщо всі пасують — поле лишається вільним', () => {
     let s = ok(start(), { type: 'DECLINE', player: 0 });

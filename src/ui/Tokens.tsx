@@ -6,7 +6,7 @@ import type { GameState } from '../engine';
 export interface Route { id: number; pid: number; cells: number[]; reached: number; jump: boolean; sum: number | null; done: boolean }
 
 const BASE = CELL * 0.58;      // розмір звичайної фішки на дошці
-const ACTIVE = 1.7;            // у скільки разів збільшується фішка того, хто ходить
+const ACTIVE = 1.36;            // у скільки разів збільшується фішка того, хто ходить
 
 /**
  * Шар фішок над дошкою. Фішки лежать поза клітинками, тому вільно пересуваються,

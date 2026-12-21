@@ -55,7 +55,12 @@ export interface JailCard { deck: DeckName; idx: number }
 export interface Player {
   id: number; name: string; isBot: boolean;
   cash: number; pos: number;
-  inJail: boolean; jailTurns: number;
+  /** inJail — «на городі»: у Маминому городі або на завданні бабусі. */
+  inJail: boolean;
+  /** Скільки ходів уже пропущено. */
+  jailTurns: number;
+  /** Скільки ходів треба пропустити (1 або 2) і назва завдання (null — Мамин город). */
+  holdNeed: number; holdTask: string | null;
   jailCards: JailCard[];
   bankrupt: boolean;
 }
@@ -64,6 +69,8 @@ export interface Debt { debtor: number; creditor: number | 'bank'; amount: numbe
 export interface Auction {
   pos: number; order: number[]; active: number[]; turn: number;
   highBid: number; highBidder: number | null;
+  /** Початкова (номінальна) ціна лота й той, хто виставив його на аукціон. */
+  start: number; seller: number;
 }
 export interface TradeSide { cash: number; props: number[]; jailCards: number }
 export interface Trade { from: number; to: number; give: TradeSide; get: TradeSide }

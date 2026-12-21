@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actingPlayer, createGame, ownedBy, reduce } from '../src/engine';
+import { actingPlayer, createGame, holdFine, minBid, ownedBy, reduce } from '../src/engine';
 import { nextRandom } from '../src/engine/rng';
 import type { Action, GameState } from '../src/engine';
 
@@ -9,7 +9,7 @@ function checkInvariants(s: GameState): void {
   for (const p of s.players) {
     if (p.cash < 0 || !Number.isInteger(p.cash)) bad(`гроші ${p.name}: ${p.cash}`);
     if (p.pos < 1 || p.pos > 40) bad(`позиція ${p.pos}`);
-    if (p.inJail && p.pos !== 11) bad('у в’язниці не на полі 11');
+    if (p.inJail && p.pos !== 11 && p.pos !== 31) bad('на городі не на полі 11 чи 31');
     if (p.bankrupt && (ownedBy(s, p.id).length || p.cash)) bad('банкрут із майном');
   }
   for (const [pos, ps] of Object.entries(s.props)) {
@@ -48,9 +48,10 @@ function chooseAction(s: GameState, r: { rng: number }): Action {
     case 'auction': {
       const a = s.auction!;
       const price = (s.config.board[a.pos - 1] as { price: number }).price;
-      const max = Math.min(p.cash, price);
-      if (max > a.highBid && nextRandom(r) < 0.6) {
-        return { type: 'BID', player: who, amount: a.highBid + 1 + Math.floor(nextRandom(r) * Math.max(1, max - a.highBid - 1)) };
+      const max = Math.min(p.cash, Math.floor(price * 1.6));
+      const lo = minBid(a);
+      if (max >= lo && nextRandom(r) < 0.6) {
+        return { type: 'BID', player: who, amount: lo + Math.floor(nextRandom(r) * Math.max(1, max - lo)) };
       }
       return { type: 'PASS', player: who };
     }
@@ -69,10 +70,10 @@ function chooseAction(s: GameState, r: { rng: number }): Action {
     }
     case 'await_roll':
       if (s.trade) break;
-      if (p.inJail && p.cash >= s.config.jailFine && nextRandom(r) < 0.4) return { type: 'JAIL_PAY', player: who };
+      if (p.inJail && p.cash >= holdFine(s, p) && nextRandom(r) < 0.4) return { type: 'JAIL_PAY', player: who };
       if (p.inJail && p.jailCards.length && nextRandom(r) < 0.5) return { type: 'JAIL_CARD', player: who };
       if (mine.length && nextRandom(r) < 0.3) tryList.push(randomManage(s, who, r));
-      tryList.push({ type: 'ROLL', player: who });
+      tryList.push(p.inJail ? { type: 'END_TURN', player: who } : { type: 'ROLL', player: who });
       break;
     case 'post_roll':
       if (s.trade) break;

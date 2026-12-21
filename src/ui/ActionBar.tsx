@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { reduce, squareAt } from '../engine';
+import { holdFine, minBid, reduce, squareAt } from '../engine';
 import type { Action, GameState, OwnableSq } from '../engine';
 import { useMe } from './ctx';
-import { Die } from './bits';
 import { logText } from './logText';
 
 export interface PlacingInfo { sum: number; hint: boolean; targetName: string }
@@ -22,7 +21,6 @@ export default function ActionBar({ game, who, apply, openProps, openTrade, plac
   const last = [...game.log].reverse().find((e) => logText(game, e));
   const ticker = (
     <div className="ticker">
-      {game.dice && <span className="dice-mini"><Die n={game.dice[0]} /><Die n={game.dice[1]} /></span>}
       <span>{last ? logText(game, last) : 'Гра починається'}</span>
     </div>
   );
@@ -36,7 +34,6 @@ export default function ActionBar({ game, who, apply, openProps, openTrade, plac
   if (placing && mine) {
     return (
       <div className="bar">
-        <div className="ticker">{game.dice && <span className="dice-mini"><Die n={game.dice[0]} /><Die n={game.dice[1]} /></span>}</div>
         <p className="wait">Випало {placing.sum}. Перетягніть свою фішку на потрібне поле.</p>
         {placing.hint && <p className="hintline">Потрібне поле: «{placing.targetName}»</p>}
         <div className="row">
@@ -58,17 +55,32 @@ export default function ActionBar({ game, who, apply, openProps, openTrade, plac
 
   const sq = (pos: number) => squareAt(game, pos) as OwnableSq;
   switch (game.phase) {
-    case 'await_roll':
+    case 'await_roll': {
+      if (me.inJail) {
+        const left = me.holdNeed - me.jailTurns;
+        const fine = holdFine(game, me);
+        return (
+          <div className="bar">{ticker}
+            <p className="wait">{me.holdTask ? `Бабусин город: «${me.holdTask}»` : 'Мамин город'}</p>
+            <p className="hintline">Пропустіть {left} {left === 1 ? 'хід' : 'ходи'} або заплатіть {fine} тис. ₴</p>
+            <div className="row">
+              <button className="primary" onClick={act({ type: 'END_TURN', player: P })}>Пропустити хід</button>
+              <button onClick={act({ type: 'JAIL_PAY', player: P })} disabled={!!reduce(game, { type: 'JAIL_PAY', player: P }).error}>Штраф {fine}</button>
+              {me.jailCards.length > 0 && <button onClick={act({ type: 'JAIL_CARD', player: P })}>Картка</button>}
+            </div>
+            {extra}
+          </div>
+        );
+      }
       return (
         <div className="bar">{ticker}
           <div className="row">
-            {me.inJail && <button onClick={act({ type: 'JAIL_PAY', player: P })} disabled={!!reduce(game, { type: 'JAIL_PAY', player: P }).error}>Штраф {game.config.jailFine}</button>}
-            {me.inJail && me.jailCards.length > 0 && <button onClick={act({ type: 'JAIL_CARD', player: P })}>Картка виходу</button>}
             <button className="primary" onClick={act({ type: 'ROLL', player: P })}>Кинути кубики</button>
           </div>
           {extra}
         </div>
       );
+    }
     case 'await_buy': {
       const q = sq(game.pendingBuy!);
       return (
@@ -85,13 +97,16 @@ export default function ActionBar({ game, who, apply, openProps, openTrade, plac
     case 'auction': {
       const a = game.auction!;
       const q = sq(a.pos);
-      const bid = (d: number): Action => ({ type: 'BID', player: P, amount: a.highBid + d });
+      const first = a.highBidder === null;
+      const amounts = first ? [a.start, a.start + 10, a.start + 50] : [a.highBid + 5, a.highBid + 10, a.highBid + 50];
       return (
         <div className="bar">{ticker}
-          <p className="wait">Аукціон «{q.name}»: {a.highBid} тис. ₴{a.highBidder !== null ? ` (${game.players[a.highBidder].name})` : ''}</p>
+          <p className="wait">Аукціон «{q.name}»: {first ? `старт ${a.start}` : `${a.highBid}`} тис. ₴{a.highBidder !== null ? ` (${game.players[a.highBidder].name})` : ''}</p>
           <div className="row">
-            {[5, 10, 50].map((d) => (
-              <button key={d} className="primary" disabled={me.cash < a.highBid + d} onClick={act(bid(d))}>+{d}</button>
+            {amounts.map((amt, i) => (
+              <button key={amt} className="primary" disabled={me.cash < amt || amt < minBid(a)} onClick={act({ type: 'BID', player: P, amount: amt })}>
+                {first ? amt : `+${[5, 10, 50][i]}`}
+              </button>
             ))}
             <button onClick={act({ type: 'PASS', player: P })}>Пас</button>
           </div>

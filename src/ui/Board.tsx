@@ -1,12 +1,11 @@
-import { netWorth, ownedBy, squareAt } from '../engine';
+import { netWorth, ownedBy, squareAt, taskFor } from '../engine';
 import type { GameState, StreetSq } from '../engine';
 import { Avatar, Die } from './bits';
 import { COLORS, PLAYER_COLORS, fieldArt, gridCell } from './art';
 import { fieldPhotoStore, useStore } from './media';
 import { useMe } from './ctx';
 
-export const GAP = 2;
-export const PAD = 8;
+import { DEPTH, GAP, PAD } from './geom';
 
 interface Props {
   game: GameState; cell: number;
@@ -33,28 +32,34 @@ function calloutAt(pos: number): { col: number; row: number; side: 'b' | 'l' | '
 export default function Board({ game, cell, onCell, onPlayer, placing, hover, pulse }: Props) {
   const HUMAN = useMe();
   useStore(fieldPhotoStore); // перемалювати, коли користувач замінить фото поля
-  const size = PAD * 2 + cell * 11 + GAP * 10;
+  const size = PAD * 2 + DEPTH * 2 + cell * 9 + GAP * 10;
   const showName = cell >= 46;
   return (
-    <div className="board" style={{ ['--cell' as string]: `${cell}px`, width: size, height: size, padding: PAD, gap: GAP }}>
+    <div className="board" style={{ ['--cell' as string]: `${cell}px`, width: size, height: size, padding: PAD, gap: GAP, gridTemplateColumns: `${DEPTH}px repeat(9, ${cell}px) ${DEPTH}px`, gridTemplateRows: `${DEPTH}px repeat(9, ${cell}px) ${DEPTH}px` }}>
       {game.config.board.map((q) => {
         const { col, row } = gridCell(q.pos);
         const ps = game.props[q.pos];
         const price = 'price' in q ? q.price : q.type === 'tax' ? q.amount : null;
         const corner = [1, 11, 21, 31].includes(q.pos);
+        // з якого боку дошки поле: смужка кольору завжди дивиться до центру
+        const side = corner ? '' : row === 11 ? ' sb' : row === 1 ? ' st' : col === 1 ? ' sl' : ' sr';
+        const task = q.type === 'gotojail' ? taskFor(game.turn) : null;
         return (
           <button
             key={q.pos}
             data-pos={q.pos}
-            className={`cell ${q.type}${corner ? ' corner' : ''}${ps?.mortgaged ? ' mortgaged' : ''}${hover === q.pos ? ' hover' : ''}${pulse === q.pos ? ' pulse' : ''}`}
+            className={`cell ${q.type}${corner ? ' corner' : ''}${side}${ps?.mortgaged ? ' mortgaged' : ''}${hover === q.pos ? ' hover' : ''}${pulse === q.pos ? ' pulse' : ''}`}
             style={{ gridColumn: col, gridRow: row, ['--own' as string]: ps ? PLAYER_COLORS[ps.owner] : 'transparent' }}
             onClick={() => onCell(q.pos)}
             aria-label={q.name}
           >
             {q.type === 'street' && <i className="strip" style={{ background: COLORS[q.color] }} />}
-            <img className="art" src={fieldArt(q.pos)} alt="" draggable={false} loading="lazy" />
-            {showName && <span className="nm">{q.name}</span>}
-            {price !== null && <span className="pr">{price}</span>}
+            <span className="cbody">
+              <img className="art" src={fieldArt(q.pos)} alt="" draggable={false} loading="lazy" />
+              {showName && <span className="nm">{q.name}</span>}
+              {task && <span className="task">{task.name} · {task.turns === 1 ? '1 хід / 50' : '2 ходи / 100'}</span>}
+              {price !== null && <span className="pr">{price}</span>}
+            </span>
             {ps && ps.houses > 0 && (
               <span className="hs">{ps.houses >= 5 ? <b className="hotel" /> : Array.from({ length: ps.houses }, (_, i) => <b key={i} />)}</span>
             )}

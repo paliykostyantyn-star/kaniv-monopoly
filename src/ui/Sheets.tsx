@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { netWorth, ownedBy, reduce, squareAt } from '../engine';
+import { TASKS, TASK_PERIOD, netWorth, ownedBy, reduce, squareAt, taskChangesIn, taskFor } from '../engine';
 import type { Action, GameState, OwnableSq, TradeSide } from '../engine';
 import { COLORS, PLAYER_COLORS, fieldArt } from './art';
 import { logText } from './logText';
@@ -188,8 +188,8 @@ export function FieldModal({ game, pos, onClose }: { game: GameState; pos: numbe
       )}
       {q.type === 'tax' && <p>Податок: <b>{q.amount} тис. ₴</b></p>}
       {q.type === 'go' && <p>Проходячи «Старт», отримуєте {game.config.salary} тис. ₴.</p>}
-      {q.type === 'jail' && <p>Проста відвідина — нічого не буде.</p>}
-      {q.type === 'gotojail' && <p>Потрапивши сюди, ви йдете на город до бабусі.</p>}
+      {q.type === 'jail' && <p>Просто завітали — нічого не буде. Але сюди потрапляють після трьох дублів: пропустіть 2 ходи або заплатіть 100 (після першого пропуску — 50).</p>}
+      {q.type === 'gotojail' && (() => { const k = taskFor(game.turn); return <p>Бабуся дає завдання, яке змінюється кожні {TASK_PERIOD} ходів. Зараз: <b>«{k.name}»</b> — пропуск {k.turns} {k.turns === 1 ? 'ходу' : 'ходів'} або штраф {k.turns * 50}. Далі за списком: {TASKS.map((x) => x.name).join(', ')}. Ще {taskChangesIn(game.turn)} ходів до зміни.</p>; })()}
       {q.type === 'parking' && <p>Спокійно ловіть рибу. Нічого не платите.</p>}
       <div className="row">
         <label className="btn soft">

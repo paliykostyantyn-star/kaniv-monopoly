@@ -27,8 +27,10 @@ export function logText(s: GameState, e: GameEvent): string {
     case 'sell_building': return `${name(e.player)} продає будівлю на «${sq(e.pos)}»`;
     case 'mortgage': return `${name(e.player)} заставив «${sq(e.pos)}» (+${money(e.amount)})`;
     case 'unmortgage': return `${name(e.player)} викупив «${sq(e.pos)}» (−${money(e.amount)})`;
-    case 'jail_in': return `${name(e.player)} іде до бабусі на город`;
-    case 'jail_out': return `${name(e.player)} виходить з города (${({ fine: 'штраф', card: 'картка', double: 'дубль', forced_fine: 'примусовий штраф' } as Record<string, string>)[String(e.how)] ?? ''})`;
+    case 'jail_in': return e.task ? `${name(e.player)} на бабусиному городі: «${String(e.task)}» (пропуск ходів: ${n(e.need)} або штраф ${n(e.need) * 50})` : `${name(e.player)} у Маминому городі (2 ходи або штраф 100)`;
+    case 'skip_turn': return `${name(e.player)} пропускає хід${n(e.left) > 0 ? ` (ще ${n(e.left)})` : ''}`;
+    case 'auction_bonus': return `${name(e.player)} отримує ${money(e.amount)} — 25% надбавки за лот`;
+    case 'jail_out': return `${name(e.player)} виходить з города (${({ fine: 'штраф', card: 'картка', served: 'відпрацював' } as Record<string, string>)[String(e.how)] ?? ''})`;
     case 'card': return `${name(e.player)}: ${String(e.text)}`;
     case 'trade_offer': return `${name(e.from)} пропонує обмін гравцю ${name(e.to)}`;
     case 'trade_done': return `Обмін між ${name(e.from)} і ${name(e.to)} відбувся`;

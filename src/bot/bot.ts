@@ -1,4 +1,5 @@
 import {
+  holdFine,
   actingPlayer, groupOf, netWorth, ownedBy, reduce, squareAt,
 } from '../engine';
 import type { Action, GameState, OwnableSq, TradeSide } from '../engine';
@@ -66,7 +67,7 @@ export function botDecide(s: GameState, pid: number, level: BotLevel = 'normal')
       const worth = valueFor(s, pid, a.pos) * (level === 'easy' ? 1.0 : 0.95);
       const cap = Math.min(p.cash - (completesSet(s, pid, a.pos) ? 0 : res / 2), Math.floor(worth));
       const step = q.price >= 200 ? 10 : 5;
-      const next = a.highBid + step;
+      const next = a.highBidder === null ? a.start : a.highBid + step;
       return next <= cap ? { type: 'BID', player: pid, amount: next } : { type: 'PASS', player: pid };
     }
     case 'debt':
@@ -74,8 +75,11 @@ export function botDecide(s: GameState, pid: number, level: BotLevel = 'normal')
     case 'await_roll': {
       if (p.inJail) {
         if (p.jailCards.length) return { type: 'JAIL_CARD', player: pid };
+        const fine = holdFine(s, p);
         const unowned = 28 - Object.keys(s.props).length;
-        if (p.cash >= s.config.jailFine * 4 && unowned > 8) return { type: 'JAIL_PAY', player: pid };
+        // Ранні ходи, коли ще є що купувати, дорогі — платимо; інакше просто пропускаємо хід
+        if (p.cash >= fine * 4 && unowned > 8) return { type: 'JAIL_PAY', player: pid };
+        return { type: 'END_TURN', player: pid };
       }
       return { type: 'ROLL', player: pid };
     }
@@ -186,7 +190,7 @@ export function timeoutAction(s: GameState): Action | null {
   if (who === null) return null;
   if (s.trade) return s.trade.to === who ? { type: 'TRADE_REJECT', player: who } : { type: 'TRADE_CANCEL', player: who };
   switch (s.phase) {
-    case 'await_roll': return { type: 'ROLL', player: who };
+    case 'await_roll': return s.players[who].inJail ? { type: 'END_TURN', player: who } : { type: 'ROLL', player: who };
     case 'await_buy': return { type: 'DECLINE', player: who };
     case 'auction': return { type: 'PASS', player: who };
     case 'debt': return raiseCash(s, who);

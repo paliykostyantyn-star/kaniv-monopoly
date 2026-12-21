@@ -13,7 +13,7 @@ interface Props {
 }
 
 const MAX_S = 1.3;
-const DEFAULT_S = 0.9;
+const DEFAULT_S = 0.8;
 
 /** Камера як у картах: перетягування одним пальцем, щипок двома, кнопки −/＋/⌖. */
 export default function Camera({ size, focus, focusKey, fit = false, overlay, children }: Props) {
