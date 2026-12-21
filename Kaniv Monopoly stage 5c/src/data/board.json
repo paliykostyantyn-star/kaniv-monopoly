@@ -1,0 +1,524 @@
+{
+ "currency": "UAH",
+ "startCash": 1500,
+ "salary": 200,
+ "jailFine": 50,
+ "maxPlayers": 6,
+ "minPlayers": 2,
+ "turnTimerSeconds": 60,
+ "quickModeMinutes": 45,
+ "mortgageInterestPercent": 10,
+ "board": [
+  {
+   "pos": 1,
+   "type": "go",
+   "name": "Старт"
+  },
+  {
+   "pos": 2,
+   "type": "street",
+   "name": "Біляші Межиріч",
+   "color": "brown",
+   "price": 60,
+   "rent": [
+    2,
+    10,
+    30,
+    90,
+    160,
+    250
+   ],
+   "houseCost": 50,
+   "mortgage": 30
+  },
+  {
+   "pos": 3,
+   "type": "chest",
+   "name": "Скарбниця"
+  },
+  {
+   "pos": 4,
+   "type": "street",
+   "name": "Вітрячок",
+   "color": "brown",
+   "price": 60,
+   "rent": [
+    4,
+    20,
+    60,
+    180,
+    320,
+    450
+   ],
+   "houseCost": 50,
+   "mortgage": 30
+  },
+  {
+   "pos": 5,
+   "type": "tax",
+   "name": "Податок",
+   "amount": 200
+  },
+  {
+   "pos": 6,
+   "type": "transport",
+   "name": "Річковий вокзал Канів",
+   "price": 200,
+   "rent": [
+    25,
+    50,
+    100,
+    200
+   ],
+   "mortgage": 100
+  },
+  {
+   "pos": 7,
+   "type": "street",
+   "name": "Кафе «Сніжинка»",
+   "color": "lightblue",
+   "price": 100,
+   "rent": [
+    6,
+    30,
+    90,
+    270,
+    400,
+    550
+   ],
+   "houseCost": 50,
+   "mortgage": 50
+  },
+  {
+   "pos": 8,
+   "type": "chance",
+   "name": "Шанс"
+  },
+  {
+   "pos": 9,
+   "type": "street",
+   "name": "Абажур",
+   "color": "lightblue",
+   "price": 100,
+   "rent": [
+    6,
+    30,
+    90,
+    270,
+    400,
+    550
+   ],
+   "houseCost": 50,
+   "mortgage": 50
+  },
+  {
+   "pos": 10,
+   "type": "street",
+   "name": "Бережина",
+   "color": "lightblue",
+   "price": 120,
+   "rent": [
+    8,
+    40,
+    100,
+    300,
+    450,
+    600
+   ],
+   "houseCost": 50,
+   "mortgage": 60
+  },
+  {
+   "pos": 11,
+   "type": "jail",
+   "name": "Мамин город"
+  },
+  {
+   "pos": 12,
+   "type": "street",
+   "name": "Магазин «Шо Там»",
+   "color": "pink",
+   "price": 140,
+   "rent": [
+    10,
+    50,
+    150,
+    450,
+    625,
+    750
+   ],
+   "houseCost": 100,
+   "mortgage": 70
+  },
+  {
+   "pos": 13,
+   "type": "utility",
+   "name": "Канів Енерго",
+   "price": 150,
+   "rentMultipliers": [
+    4,
+    10
+   ],
+   "mortgage": 75
+  },
+  {
+   "pos": 14,
+   "type": "street",
+   "name": "Магазин «Домовий»",
+   "color": "pink",
+   "price": 140,
+   "rent": [
+    10,
+    50,
+    150,
+    450,
+    625,
+    750
+   ],
+   "houseCost": 100,
+   "mortgage": 70
+  },
+  {
+   "pos": 15,
+   "type": "street",
+   "name": "Магазин «Комфорт Хаус»",
+   "color": "pink",
+   "price": 160,
+   "rent": [
+    12,
+    60,
+    180,
+    500,
+    700,
+    900
+   ],
+   "houseCost": 100,
+   "mortgage": 80
+  },
+  {
+   "pos": 16,
+   "type": "transport",
+   "name": "Автовокзал",
+   "price": 200,
+   "rent": [
+    25,
+    50,
+    100,
+    200
+   ],
+   "mortgage": 100
+  },
+  {
+   "pos": 17,
+   "type": "street",
+   "name": "Готель «Харат»",
+   "color": "orange",
+   "price": 180,
+   "rent": [
+    14,
+    70,
+    200,
+    550,
+    750,
+    950
+   ],
+   "houseCost": 100,
+   "mortgage": 90
+  },
+  {
+   "pos": 18,
+   "type": "chest",
+   "name": "Скарбниця"
+  },
+  {
+   "pos": 19,
+   "type": "street",
+   "name": "Готель «Княжа Гора»",
+   "color": "orange",
+   "price": 180,
+   "rent": [
+    14,
+    70,
+    200,
+    550,
+    750,
+    950
+   ],
+   "houseCost": 100,
+   "mortgage": 90
+  },
+  {
+   "pos": 20,
+   "type": "street",
+   "name": "Готель «Рівервуд»",
+   "color": "orange",
+   "price": 200,
+   "rent": [
+    16,
+    80,
+    220,
+    600,
+    800,
+    1000
+   ],
+   "houseCost": 100,
+   "mortgage": 100
+  },
+  {
+   "pos": 21,
+   "type": "parking",
+   "name": "Рибалка"
+  },
+  {
+   "pos": 22,
+   "type": "street",
+   "name": "Канівський маслозавод",
+   "color": "red",
+   "price": 220,
+   "rent": [
+    18,
+    90,
+    250,
+    700,
+    875,
+    1050
+   ],
+   "houseCost": 150,
+   "mortgage": 110
+  },
+  {
+   "pos": 23,
+   "type": "chance",
+   "name": "Шанс"
+  },
+  {
+   "pos": 24,
+   "type": "street",
+   "name": "Канівська Цукерочка",
+   "color": "red",
+   "price": 220,
+   "rent": [
+    18,
+    90,
+    250,
+    700,
+    875,
+    1050
+   ],
+   "houseCost": 150,
+   "mortgage": 110
+  },
+  {
+   "pos": 25,
+   "type": "street",
+   "name": "Канівське Пиво",
+   "color": "red",
+   "price": 240,
+   "rent": [
+    20,
+    100,
+    300,
+    750,
+    925,
+    1100
+   ],
+   "houseCost": 150,
+   "mortgage": 120
+  },
+  {
+   "pos": 26,
+   "type": "transport",
+   "name": "Миронівський залізничний вокзал",
+   "price": 200,
+   "rent": [
+    25,
+    50,
+    100,
+    200
+   ],
+   "mortgage": 100
+  },
+  {
+   "pos": 27,
+   "type": "street",
+   "name": "Завод «Магніт»",
+   "color": "yellow",
+   "price": 260,
+   "rent": [
+    22,
+    110,
+    330,
+    800,
+    975,
+    1150
+   ],
+   "houseCost": 150,
+   "mortgage": 130
+  },
+  {
+   "pos": 28,
+   "type": "street",
+   "name": "Канівський механічний завод",
+   "color": "yellow",
+   "price": 260,
+   "rent": [
+    22,
+    110,
+    330,
+    800,
+    975,
+    1150
+   ],
+   "houseCost": 150,
+   "mortgage": 130
+  },
+  {
+   "pos": 29,
+   "type": "utility",
+   "name": "Канівська насосна станція",
+   "price": 150,
+   "rentMultipliers": [
+    4,
+    10
+   ],
+   "mortgage": 75
+  },
+  {
+   "pos": 30,
+   "type": "street",
+   "name": "Канів Бетон",
+   "color": "yellow",
+   "price": 280,
+   "rent": [
+    24,
+    120,
+    360,
+    850,
+    1025,
+    1200
+   ],
+   "houseCost": 150,
+   "mortgage": 140
+  },
+  {
+   "pos": 31,
+   "type": "gotojail",
+   "name": "До бабусі на город"
+  },
+  {
+   "pos": 32,
+   "type": "street",
+   "name": "Борисфен-Трейд",
+   "color": "green",
+   "price": 300,
+   "rent": [
+    26,
+    130,
+    390,
+    900,
+    1100,
+    1275
+   ],
+   "houseCost": 200,
+   "mortgage": 150
+  },
+  {
+   "pos": 33,
+   "type": "street",
+   "name": "Канів Граніт",
+   "color": "green",
+   "price": 300,
+   "rent": [
+    26,
+    130,
+    390,
+    900,
+    1100,
+    1275
+   ],
+   "houseCost": 200,
+   "mortgage": 150
+  },
+  {
+   "pos": 34,
+   "type": "chest",
+   "name": "Скарбниця"
+  },
+  {
+   "pos": 35,
+   "type": "street",
+   "name": "БК «Династія»",
+   "color": "green",
+   "price": 320,
+   "rent": [
+    28,
+    150,
+    450,
+    1000,
+    1200,
+    1400
+   ],
+   "houseCost": 200,
+   "mortgage": 160
+  },
+  {
+   "pos": 36,
+   "type": "transport",
+   "name": "Черкаський аеропорт",
+   "price": 200,
+   "rent": [
+    25,
+    50,
+    100,
+    200
+   ],
+   "mortgage": 100
+  },
+  {
+   "pos": 37,
+   "type": "chance",
+   "name": "Шанс"
+  },
+  {
+   "pos": 38,
+   "type": "street",
+   "name": "Верес",
+   "color": "blue",
+   "price": 350,
+   "rent": [
+    35,
+    175,
+    500,
+    1100,
+    1300,
+    1500
+   ],
+   "houseCost": 200,
+   "mortgage": 175
+  },
+  {
+   "pos": 39,
+   "type": "tax",
+   "name": "Податок на розкіш",
+   "amount": 100
+  },
+  {
+   "pos": 40,
+   "type": "street",
+   "name": "МХП",
+   "color": "blue",
+   "price": 400,
+   "rent": [
+    50,
+    200,
+    600,
+    1400,
+    1700,
+    2000
+   ],
+   "houseCost": 200,
+   "mortgage": 200
+  }
+ ],
+ "unit": "тис. ₴"
+}
