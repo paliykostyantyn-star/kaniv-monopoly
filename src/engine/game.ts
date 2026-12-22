@@ -1,6 +1,7 @@
 import boardData from '../data/board.json';
 import cardsData from '../data/cards.json';
 import { randInt, shuffle } from './rng';
+import { restFor, taskFor } from './fields';
 import type {
   Auction,
   Action, Card, CardEffect, Config, DeckName, GameEvent, GameState, OwnableSq,
@@ -44,8 +45,9 @@ export function createGame(names: string[], opts: NewGameOptions = {}): GameStat
     current: 0, phase: 'await_roll', dice: null, doublesCount: 0, extraRoll: false,
     pendingBuy: null, pendingMove: null, props: {},
     decks: { chance: [], chest: [] }, debts: [], auction: null, trade: null,
-    rng: (opts.seed ?? 1) >>> 0, turn: 1, winner: null, log: [], seq: 0,
+    rng: (opts.seed ?? 1) >>> 0, fieldSeed: 0, turn: 1, winner: null, log: [], seq: 0,
   };
+  s.fieldSeed = randInt(s, 1_000_000_000) + 1;
   s.decks.chance = shuffle(s, config.cards.chance.map((_, i) => i));
   s.decks.chest = shuffle(s, config.cards.chest.map((_, i) => i));
   if (config.quickMode) {
@@ -243,6 +245,7 @@ function landOn(s: GameState, p: Player, ev: Ev, opts: { rentFactor?: number; ut
     case 'chance': return drawCard(s, p, 'chance', ev);
     case 'chest': return drawCard(s, p, 'chest', ev);
     case 'gotojail': return sendToTask(s, p, ev);
+    case 'parking': { const r = restFor(s); ev({ type: 'rest', player: p.id, card: r.name, cardId: r.id, text: r.text }); return; }
     default: return;
   }
 }
@@ -255,28 +258,15 @@ function sendToJail(s: GameState, p: Player, ev: Ev, announce = true): void {
   if (announce) ev({ type: 'jail_in', player: p.id, task: null, need: 2 });
 }
 
-/** «До бабусі на город»: завдання змінюється кожні 20 ходів. */
-export const TASKS: { name: string; turns: number }[] = [
-  { name: 'Кропить жуків', turns: 1 },
-  { name: 'Чистити гній', turns: 1 },
-  { name: 'Сінокос', turns: 1 },
-  { name: 'Рубать дрова', turns: 1 },
-  { name: 'Полоть буряки', turns: 1 },
-  { name: 'Копать картоплю', turns: 2 },
-];
-export const TASK_PERIOD = 20;
-export const taskFor = (turn: number) => TASKS[Math.floor(Math.max(0, turn - 1) / TASK_PERIOD) % TASKS.length];
-/** Скільки ходів лишилось до зміни завдання. */
-export const taskChangesIn = (turn: number) => TASK_PERIOD - ((Math.max(0, turn - 1)) % TASK_PERIOD);
 /** Штраф за вихід з города зараз: 50 за кожен ще не пропущений хід. */
 export const holdFine = (s: GameState, p: Player) => s.config.jailFine * Math.max(1, p.holdNeed - p.jailTurns);
 
 function sendToTask(s: GameState, p: Player, ev: Ev): void {
   const field = s.config.board.find((q) => q.type === 'gotojail')!;
-  const task = taskFor(s.turn);
+  const task = taskFor(s);
   p.pos = field.pos; p.inJail = true; p.jailTurns = 0; p.holdNeed = task.turns; p.holdTask = task.name;
   s.extraRoll = false; s.pendingBuy = null;
-  ev({ type: 'jail_in', player: p.id, task: task.name, need: task.turns });
+  ev({ type: 'jail_in', player: p.id, task: task.name, need: task.turns, cardId: task.id, text: task.text });
 }
 
 function release(p: Player) { p.inJail = false; p.jailTurns = 0; p.holdNeed = 0; p.holdTask = null; }

@@ -1,7 +1,7 @@
-import { netWorth, ownedBy, squareAt, taskFor } from '../engine';
+import { netWorth, ownedBy, restFor, squareAt, taskFor } from '../engine';
 import type { GameState, StreetSq } from '../engine';
 import { Avatar, Die } from './bits';
-import { COLORS, PLAYER_COLORS, fieldArt, gridCell } from './art';
+import { COLORS, PLAYER_COLORS, cardArt, fieldArt, gridCell } from './art';
 import { fieldPhotoStore, useStore } from './media';
 import { useMe } from './ctx';
 
@@ -43,7 +43,8 @@ export default function Board({ game, cell, onCell, onPlayer, placing, hover, pu
         const corner = [1, 11, 21, 31].includes(q.pos);
         // з якого боку дошки поле: смужка кольору завжди дивиться до центру
         const side = corner ? '' : row === 11 ? ' sb' : row === 1 ? ' st' : col === 1 ? ' sl' : ' sr';
-        const task = q.type === 'gotojail' ? taskFor(game.turn) : null;
+        // динамічні поля: замість назви поля — поточна картка
+        const dyn = q.type === 'gotojail' ? taskFor(game) : q.type === 'parking' ? restFor(game) : null;
         return (
           <button
             key={q.pos}
@@ -51,13 +52,14 @@ export default function Board({ game, cell, onCell, onPlayer, placing, hover, pu
             className={`cell ${q.type}${corner ? ' corner' : ''}${side}${ps?.mortgaged ? ' mortgaged' : ''}${hover === q.pos ? ' hover' : ''}${pulse === q.pos ? ' pulse' : ''}`}
             style={{ gridColumn: col, gridRow: row, ['--own' as string]: ps ? PLAYER_COLORS[ps.owner] : 'transparent' }}
             onClick={() => onCell(q.pos)}
-            aria-label={q.name}
+            aria-label={dyn ? dyn.name : q.name}
           >
             {q.type === 'street' && <i className="strip" style={{ background: COLORS[q.color] }} />}
             <span className="cbody">
-              <img className="art" src={fieldArt(q.pos)} alt="" draggable={false} loading="lazy" />
-              {showName && <span className="nm">{q.name}</span>}
-              {task && <span className="task">{task.name} · {task.turns === 1 ? '1 хід / 50' : '2 ходи / 100'}</span>}
+              <img className="art" src={dyn ? cardArt(dyn.id) : fieldArt(q.pos)} alt="" draggable={false} loading="lazy" />
+              {showName && <span className="nm">{dyn ? dyn.name : q.name}</span>}
+              {dyn && q.type === 'gotojail' && <span className="task">{dyn.turns === 1 ? '1 хід / 50' : '2 ходи / 100'}</span>}
+              {dyn && q.type === 'parking' && <span className="task rest">відпочинок</span>}
               {price !== null && <span className="pr">{price}</span>}
             </span>
             {ps && ps.houses > 0 && (

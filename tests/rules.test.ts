@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actingPlayer, computeRent, holdFine, netWorth, taskFor } from '../src/engine';
+import { actingPlayer, computeRent, holdFine, netWorth, reduce, restFor, taskFor } from '../src/engine';
 import { POS, edit, err, give, game, ok, topCard, withDice } from './helpers';
 
 describe('створення гри', () => {
@@ -129,27 +129,56 @@ describe('дублі та в’язниця', () => {
   });
   it('поле «До бабусі на город» дає завдання на місці, без 200 і без переходу на Мамин город', () => {
     let s = edit(withDice(game(), 3, 4), (d) => { d.players[0].pos = 24; }); // 24+7 = 31
+    const task = taskFor(s);
     s = ok(s, { type: 'ROLL', player: 0 });
     expect(s.players[0].inJail).toBe(true);
     expect(s.players[0].pos).toBe(POS.gotojail);
-    expect(s.players[0].holdTask).toBe('Кропить жуків');
-    expect(s.players[0].holdNeed).toBe(1);
+    expect(s.players[0].holdTask).toBe(task.name);
+    expect(s.players[0].holdNeed).toBe(task.turns);
     expect(s.players[0].cash).toBe(1500);
   });
-  it('завдання бабусі змінюється кожні 20 ходів за списком', () => {
-    const names = [1, 20, 21, 40, 41, 60, 61, 80, 81, 100, 101, 120, 121].map((t) => taskFor(t).name);
-    expect(names).toEqual([
-      'Кропить жуків', 'Кропить жуків', 'Чистити гній', 'Чистити гній', 'Сінокос', 'Сінокос', 'Рубать дрова', 'Рубать дрова',
-      'Полоть буряки', 'Полоть буряки', 'Копать картоплю', 'Копать картоплю', 'Кропить жуків']);
-    expect(taskFor(101).turns).toBe(2);
-    expect(taskFor(1).turns).toBe(1);
+  it('картки динамічних полів змінюються у випадковому порядку без повторів підряд', () => {
+    const s = game();
+    // завдання: кожні 20 ходів нова картка, у кожному колі з 6 — усі різні
+    const seq: string[] = [];
+    for (let slot = 0; slot < 24; slot++) {
+      const a = taskFor({ ...s, turn: slot * 20 + 1 }).name;
+      expect(taskFor({ ...s, turn: slot * 20 + 20 }).name).toBe(a);
+      seq.push(a);
+    }
+    for (let c = 0; c < 4; c++) expect(new Set(seq.slice(c * 6, c * 6 + 6)).size).toBe(6);
+    for (let i = 1; i < seq.length; i++) expect(seq[i]).not.toBe(seq[i - 1]);
+    // «Рибалка»: кожні 10 ходів, коло з 4 карток
+    const rs: string[] = [];
+    for (let slot = 0; slot < 16; slot++) {
+      const a = restFor({ ...s, turn: slot * 10 + 1 }).name;
+      expect(restFor({ ...s, turn: slot * 10 + 10 }).name).toBe(a);
+      rs.push(a);
+    }
+    for (let c = 0; c < 4; c++) expect(new Set(rs.slice(c * 4, c * 4 + 4)).size).toBe(4);
+    for (let i = 1; i < rs.length; i++) expect(rs[i]).not.toBe(rs[i - 1]);
+    // порядок залежить від зерна гри
+    const other = { ...s, fieldSeed: (s.fieldSeed ?? 1) + 12345 };
+    const o: string[] = [];
+    for (let slot = 0; slot < 24; slot++) o.push(taskFor({ ...other, turn: slot * 20 + 1 }).name);
+    expect(o).not.toEqual(seq);
   });
   it('картопля: пропуск 2 ходів або штраф 100, після першого пропуску штраф 50', () => {
-    let s = edit(withDice(game(), 3, 4), (d) => { d.players[0].pos = 24; d.turn = 101; });
+    const g0 = game();
+    let turn = 1;
+    while (taskFor({ ...g0, turn }).name !== 'Копать картоплю') turn++;
+    let s = edit(withDice(g0, 3, 4), (d) => { d.players[0].pos = 24; d.turn = turn; });
     s = ok(s, { type: 'ROLL', player: 0 });
     expect(s.players[0].holdTask).toBe('Копать картоплю');
     expect(s.players[0].holdNeed).toBe(2);
     expect(holdFine(s, s.players[0])).toBe(100);
+  });
+  it('зупинка на «Рибалці» нічого не коштує і показує картку', () => {
+    let s = edit(withDice(game(), 3, 4), (d) => { d.players[0].pos = 14; }); // 14+7 = 21
+    const r = reduce(s, { type: 'ROLL', player: 0 });
+    expect(r.events.some((e) => e.type === 'rest' && e.card === restFor(s).name)).toBe(true);
+    expect(r.state.players[0].cash).toBe(1500);
+    expect(r.state.players[0].inJail).toBe(false);
   });
   it('на городі не можна кидати кубики', () => {
     expect(err(jailed(), { type: 'ROLL', player: 0 })).toMatch(/городі/);

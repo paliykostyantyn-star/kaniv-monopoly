@@ -3,6 +3,9 @@ import { fieldPhotoStore } from './media';
 export const fieldArt = (pos: number): string =>
   fieldPhotoStore.get()[String(pos)] ?? `${import.meta.env.BASE_URL}art/${String(pos).padStart(2, '0')}.webp`;
 
+/** Малюнок картки динамічного поля («Бабусин город», «Рибалка»). */
+export const cardArt = (id: string): string => `${import.meta.env.BASE_URL}art/card-${id}.webp`;
+
 export const COLORS: Record<string, string> = {
   brown: '#a2845e', lightblue: '#64d2ff', pink: '#ff6482', orange: '#ff9f0a',
   red: '#ff453a', yellow: '#ffd60a', green: '#30d158', blue: '#0a84ff',

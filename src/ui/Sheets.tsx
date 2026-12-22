@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { TASKS, TASK_PERIOD, netWorth, ownedBy, reduce, squareAt, taskChangesIn, taskFor } from '../engine';
+import { REST_CARDS, REST_PERIOD, TASKS, TASK_PERIOD, netWorth, ownedBy, reduce, restChangesIn, restFor, squareAt, taskChangesIn, taskFor } from '../engine';
 import type { Action, GameState, OwnableSq, TradeSide } from '../engine';
-import { COLORS, PLAYER_COLORS, fieldArt } from './art';
+import { COLORS, PLAYER_COLORS, cardArt, fieldArt } from './art';
 import { logText } from './logText';
 import { PhotosContext, useMe } from './ctx';
 import { useContext } from 'react';
@@ -167,8 +167,9 @@ export function FieldModal({ game, pos, onClose }: { game: GameState; pos: numbe
     <Modal onClose={onClose}>
       <div className="fieldhead">
         {q.type === 'street' && <i className="band" style={{ background: COLORS[q.color] }} />}
-        <Art pos={pos} className="big" />
-        <h2>{q.name}</h2>
+        {q.type === 'gotojail' || q.type === 'parking'
+          ? <><img className="cardart" src={cardArt((q.type === 'gotojail' ? taskFor(game) : restFor(game)).id)} alt="" /><h2>{(q.type === 'gotojail' ? taskFor(game) : restFor(game)).name}</h2></>
+          : <><Art pos={pos} className="big" /><h2>{q.name}</h2></>}
       </div>
       {'price' in q && (
         <>
@@ -189,8 +190,9 @@ export function FieldModal({ game, pos, onClose }: { game: GameState; pos: numbe
       {q.type === 'tax' && <p>Податок: <b>{q.amount} тис. ₴</b></p>}
       {q.type === 'go' && <p>Проходячи «Старт», отримуєте {game.config.salary} тис. ₴.</p>}
       {q.type === 'jail' && <p>Просто завітали — нічого не буде. Але сюди потрапляють після трьох дублів: пропустіть 2 ходи або заплатіть 100 (після першого пропуску — 50).</p>}
-      {q.type === 'gotojail' && (() => { const k = taskFor(game.turn); return <p>Бабуся дає завдання, яке змінюється кожні {TASK_PERIOD} ходів. Зараз: <b>«{k.name}»</b> — пропуск {k.turns} {k.turns === 1 ? 'ходу' : 'ходів'} або штраф {k.turns * 50}. Далі за списком: {TASKS.map((x) => x.name).join(', ')}. Ще {taskChangesIn(game.turn)} ходів до зміни.</p>; })()}
-      {q.type === 'parking' && <p>Спокійно ловіть рибу. Нічого не платите.</p>}
+      {q.type === 'gotojail' && (() => { const k = taskFor(game); return <><p className="muted">{k.text}</p><p>Пропуск {k.turns} {k.turns === 1 ? 'ходу' : 'ходів'} або штраф {k.turns * 50}. Завдання змінюється кожні {TASK_PERIOD} ходів, ще {taskChangesIn(game)}. Бувають: {TASKS.map((x) => x.name).join(', ')}.</p></>; })()}
+      {q.type === 'parking' && (() => { const k = restFor(game); return <><p className="muted">{k.text}</p><p>Нічого не платите й не отримуєте. Картка змінюється кожні {REST_PERIOD} ходів, ще {restChangesIn(game)}. Бувають: {REST_CARDS.map((x) => x.name).join(', ')}.</p></>; })()}
+      {q.type !== 'gotojail' && q.type !== 'parking' && (
       <div className="row">
         <label className="btn soft">
           Своє фото поля
@@ -201,6 +203,7 @@ export function FieldModal({ game, pos, onClose }: { game: GameState; pos: numbe
         </label>
         {fieldPhotoStore.get()[String(pos)] && <button className="soft" onClick={() => fieldPhotoStore.set(String(pos), null)}>Повернути малюнок</button>}
       </div>
+      )}
       <p className="hint">Фото автоматично стане олівцевим скетчем.</p>
       <button className="primary wide" onClick={onClose}>Готово</button>
     </Modal>

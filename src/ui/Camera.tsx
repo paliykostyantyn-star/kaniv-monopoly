@@ -6,7 +6,9 @@ interface Props {
   size: number;                    // розмір поля в пікселях при масштабі 1
   focus: { x: number; y: number }; // точка поля, за якою їде камера (фішка гравця)
   focusKey: string;                // змінюється, коли треба поїхати до focus
-  fit?: boolean;                   // показати все поле (на час перенесення фішки)
+  fit?: boolean;                   // режим перенесення фішки
+  /** У режимі fit: показати цю ділянку (в координатах поля) якомога більшою; без неї — все поле. */
+  frame?: { x: number; y: number; w: number; h: number } | null;
   /** Шар поверх поля в координатах екрана (фішка, яку тягнуть). */
   overlay?: (project: (x: number, y: number) => { x: number; y: number }, animate: boolean) => ReactNode;
   children: ReactNode;
@@ -16,7 +18,7 @@ const MAX_S = 1.3;
 const DEFAULT_S = 0.8;
 
 /** Камера як у картах: перетягування одним пальцем, щипок двома, кнопки −/＋/⌖. */
-export default function Camera({ size, focus, focusKey, fit = false, overlay, children }: Props) {
+export default function Camera({ size, focus, focusKey, fit = false, frame = null, overlay, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ w: 360, h: 500 });
   const [cam, setCam] = useState<Cam | null>(null);
@@ -61,11 +63,15 @@ export default function Camera({ size, focus, focusKey, fit = false, overlay, ch
   useEffect(() => {
     if (!view.w) return;
     setAnim(true);
-    setCam((c) => (fit
-      ? centerOn({ x: size / 2, y: size / 2 }, fitS)
-      : centerOn(focus, c && c.s > fitS * 1.15 ? c.s : DEFAULT_S)));
+    setCam((c) => {
+      if (!fit) return centerOn(focus, c && c.s > fitS * 1.15 ? c.s : DEFAULT_S);
+      if (!frame) return centerOn({ x: size / 2, y: size / 2 }, fitS);
+      const m = 28;
+      const s = Math.max(fitS, Math.min(1.1, (view.w - 2 * m) / frame.w, (view.h - 2 * m) / frame.h));
+      return centerOn({ x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 }, s);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fit]);
+  }, [fit, frame?.x, frame?.y, frame?.w, frame?.h, view.w, view.h]);
 
   const zoomBy = (k: number) => {
     setAnim(true);

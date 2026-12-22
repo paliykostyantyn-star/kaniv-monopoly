@@ -8,6 +8,7 @@ import { FieldModal, GameOver, IncomingTrade, LogSheet, Modal, PlayerSheet, Prop
 import { MeContext } from './ctx';
 import type { Controller } from './ctx';
 import { BOARD, CELL, cellCenter } from './geom';
+import { cardArt } from './art';
 import { RouteLayer, TokenLayer } from './Tokens';
 import { useStepper } from './useStepper';
 import { bad, good } from './haptics';
@@ -27,9 +28,24 @@ export default function GameScreen({ c }: { c: Controller }) {
   const [field, setField] = useState<number | null>(null);
   const [playerId, setPlayerId] = useState<number | null>(null);
   const [card, setCard] = useState<string | null>(null);
+  // картка динамічного поля («Бабусин город», «Рибалка»), на яке став гравець
+  const [fcard, setFcard] = useState<{ id: string; name: string; text: string; rule: string } | null>(null);
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [pulseOn, setPulseOn] = useState(false);
+  // Ділянка дошки від старту фішки до цілі (з запасом) — камера показує її якомога більшою
+  const frame = useMemo(() => {
+    if (!placing) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let pos = placing.from, n = 0; n <= 14; n++) {
+      const c = cellCenter(pos);
+      x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y);
+      if (pos === placing.to) break;
+      pos = pos % 40 + 1;
+    }
+    const m = CELL * 1.1;
+    return { x: x0 - m, y: y0 - m, w: x1 - x0 + 2 * m, h: y1 - y0 + 2 * m };
+  }, [placing?.from, placing?.to]);
   const seenSeq = useRef<number | null>(null);
   const stepper = useStepper(g, !!placing);
   const cur = g.players[g.current];
@@ -50,6 +66,14 @@ export default function GameScreen({ c }: { c: Controller }) {
     if (fresh.some((e) => e.type === 'roll')) setRollId((x) => x + 1);
     const mine = fresh.find((e) => e.type === 'card' && e.player === me);
     if (mine) setCard(String(mine.text));
+    const dyn = fresh.find((e) => (e.type === 'rest' || (e.type === 'jail_in' && e.cardId)) && e.player === me);
+    if (dyn) {
+      const task = dyn.type === 'jail_in';
+      setFcard({
+        id: String(dyn.cardId), name: String(task ? dyn.task : dyn.card), text: String(dyn.text),
+        rule: task ? `${dyn.need === 1 ? 'Пропуск 1 ходу' : 'Пропуск 2 ходів'} або штраф ${Number(dyn.need) * 50}` : 'Нічого не платите: просто відпочинок',
+      });
+    }
 
     // Перший рух людини після її кидка переносить вона сама (перетягуванням)
     let skipIdx = -1;
@@ -93,7 +117,7 @@ export default function GameScreen({ c }: { c: Controller }) {
   }, [placing, g.phase, c.who, me]);
 
   // Поки йде перенесення, рух фішок або відкрита картка, локальні боти й таймер чекають
-  useEffect(() => { c.setPaused(!!placing || !!card || stepper.busy); }, [placing, card, stepper.busy]);
+  useEffect(() => { c.setPaused(!!placing || !!card || !!fcard || stepper.busy); }, [placing, card, fcard, stepper.busy]);
 
   const incoming = g.trade && g.trade.to === me && g.phase !== 'game_over';
   const canRoll = g.phase === 'await_roll' && c.who === me && !placing && !stepper.busy && !g.trade;
@@ -148,11 +172,12 @@ export default function GameScreen({ c }: { c: Controller }) {
           focus={focus}
           focusKey={`${cur?.id}:${curShown}`}
           fit={!!placing}
+          frame={frame}
           overlay={(project, animate) => {
             if (!placing) return null;
             const p0 = cellCenter(placing.from);
             const p = project(p0.x, p0.y);
-            return <DragToken x={p.x} y={p.y} idx={me} name={g.players[me].name} animate={animate} onHover={setHover} onDrop={onDrop} />;
+            return <DragToken x={p.x} y={p.y} idx={me} name={g.players[me].name} animate={animate} label={hover !== null && hover !== placing?.from ? squareAt(g, hover).name : null} onHover={setHover} onDrop={onDrop} />;
           }}
         >
           <Board
@@ -195,6 +220,15 @@ export default function GameScreen({ c }: { c: Controller }) {
           <Modal>
             <h2>Картка</h2><p className="cardtext">{card}</p>
             <button className="primary wide" onClick={() => setCard(null)}>Зрозуміло</button>
+          </Modal>
+        )}
+        {fcard && !placing && !card && !stepper.busy && (
+          <Modal>
+            <img className="cardart" src={cardArt(fcard.id)} alt="" />
+            <h2 style={{ textAlign: 'center' }}>{fcard.name}</h2>
+            <p className="cardtext" style={{ fontWeight: 600 }}>{fcard.rule}</p>
+            <p className="cardtext muted">{fcard.text}</p>
+            <button className="primary wide" onClick={() => setFcard(null)}>Зрозуміло</button>
           </Modal>
         )}
         {g.phase === 'game_over' && <GameOver game={g} onNew={c.quit} />}

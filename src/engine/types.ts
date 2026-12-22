@@ -94,6 +94,8 @@ export interface GameState {
   auction: Auction | null;
   trade: Trade | null;
   rng: number;
+  /** Зерно порядку карток динамічних полів («Бабусин город», «Рибалка»); немає в старих збереженнях. */
+  fieldSeed?: number;
   turn: number;
   winner: number | null;
   log: GameEvent[];

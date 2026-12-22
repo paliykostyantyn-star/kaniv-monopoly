@@ -192,8 +192,8 @@ describe('кімната: гра', () => {
     }
     expect(actingPlayer(g())).toBe(1);
     const before = g().seq ?? 0;
-    clock.t += 1000; room.tick();                   // ще не минуло ABSENT_MS від відключення? (давно минуло)
-    clock.t += 1000; room.tick();
+    // бот чекає, поки відіграє анімація попереднього ходу (до кількох секунд): тікаємо, доки не діятиме
+    for (let i = 0; i < 12 && (g().seq ?? 0) === before; i++) { clock.t += 1000; room.tick(); }
     expect((g().seq ?? 0)).toBeGreaterThan(before); // бот походив за відсутнього
     room.connect(K2);
     const who = actingPlayer(g());

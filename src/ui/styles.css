@@ -243,3 +243,8 @@ button:disabled { opacity: .45; cursor: default; }
 .chat-in { display: flex; gap: 8px; }
 .chat-in input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 10px 14px; border-radius: 980px; border: 1px solid var(--line2); background: var(--bg); color: var(--ink); }
 .chat-in button { flex: none; }
+
+.dragtip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: rgba(29,29,31,.88); color: #fff; font-size: 14px; font-weight: 600; padding: 5px 11px; border-radius: 99px; pointer-events: none; }
+.cell.hover { outline-width: 6px; box-shadow: 0 0 0 4px rgba(0,122,255,.35); }
+.cell .task.rest { background: #5ac8fa; }
+.cardart { display: block; width: 52%; margin: 0 auto 6px; mix-blend-mode: multiply; }
